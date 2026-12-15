@@ -6,6 +6,8 @@ import { ConfigModule } from '@nestjs/config';
 import appConfig from './config/app.config.js';
 import databaseConfig from './database/config/database.config.js';
 import authConfig from './auth/config/auth.config.js';
+import googleAuthConfig from "./auth-google/auth.config.js"
+import mailConfig from './mail/config/mail.config.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -20,15 +22,17 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'talentbridge-api',
     }),
     ConfigModule.forRoot({
-      isGlobal:true,
-      load:[
+      isGlobal: true,
+      load: [
         appConfig,
         databaseConfig,
         authConfig,
+        googleAuthConfig,
+        mailConfig,
       ]
     })
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule { }
