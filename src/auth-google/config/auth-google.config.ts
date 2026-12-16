@@ -6,8 +6,8 @@ import {
   IsString,
 } from 'class-validator';
 
-import validateConfig from '../utils/validate-config.js';
-import type { AuthGoogleConfig } from './auth-google.type.js';
+import validateConfig from '../../utils/validate-config.js';          // one more "../"
+import type { AuthGoogleConfig } from './auth-google-config.type.js';
 
 class EnvironmentVariableValidator {
   @IsDefined()

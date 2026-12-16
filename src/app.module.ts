@@ -3,11 +3,12 @@ import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ConfigModule } from '@nestjs/config';
+import { DatabaseModule } from './database/database.module.js';
 import appConfig from './config/app.config.js';
 import databaseConfig from './database/config/database.config.js';
 import authConfig from './auth/config/auth.config.js';
-import googleAuthConfig from "./auth-google/auth.config.js"
 import mailConfig from './mail/config/mail.config.js';
+import googleAuthConfig from './auth-google/config/auth-google.config.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -30,7 +31,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         googleAuthConfig,
         mailConfig,
       ]
-    })
+    }),
+    DatabaseModule
   ],
   controllers: [AppController],
   providers: [AppService],

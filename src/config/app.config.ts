@@ -1,4 +1,3 @@
-
 import { registerAs } from '@nestjs/config';
 import {
   IsDefined,
@@ -16,7 +15,7 @@ import type { AppConfig } from './app-config.type.js';
 import validateConfig from '../utils/validate-config.js';
 
 enum Environment {
-  Development = 'developement',
+  Development = 'development',
   Production = 'production',
   Test = 'test',
 }
@@ -36,6 +35,12 @@ class EnvironmentVariablesValidator {
   @Min(1)
   @Max(65535)
   APP_PORT?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  PORT?: number;
 
   @IsOptional()
   @IsUrl({ require_tld: false })
@@ -63,43 +68,39 @@ class EnvironmentVariablesValidator {
 }
 
 export default registerAs<AppConfig>('app', () => {
-  validateConfig(process.env, EnvironmentVariablesValidator);
+  const env = validateConfig(process.env, EnvironmentVariablesValidator);
 
-  const frontendDomain = process.env.FRONTEND_DOMAIN;
+  const nodeEnv = env.NODE_ENV ?? Environment.Development;
+  const isProduction = nodeEnv === Environment.Production;
 
-  const corsOrigins = (
-    process.env.APP_CORS_ORIGINS ??
-    frontendDomain ??
-    'http://localhost:3001'
-  )
+  const rawOrigins = env.APP_CORS_ORIGINS ?? env.FRONTEND_DOMAIN;
+
+  // In production, do not guess where the frontend lives.
+  if (isProduction && !rawOrigins) {
+    throw new Error(
+      'Set APP_CORS_ORIGINS or FRONTEND_DOMAIN when NODE_ENV=production',
+    );
+  }
+
+  const corsOrigins = (rawOrigins ?? 'http://localhost:3001')
     .split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
 
+  if (isProduction && corsOrigins.includes('*')) {
+    throw new Error('CORS origins must not contain * in production');
+  }
+
   return {
-    nodeEnv: process.env.NODE_ENV ?? Environment.Development,
-
-    name: process.env.APP_NAME!,
-
-    pwd: process.env.PWD || process.cwd(),
-
-    frontendDomain,
-
-    backendDomain:
-      process.env.BACKEND_DOMAIN ?? 'http://localhost:3000',
-
+    nodeEnv,
+    name: env.APP_NAME,
+    pwd: process.cwd(),
+    frontendDomain: env.FRONTEND_DOMAIN,
+    backendDomain: env.BACKEND_DOMAIN ?? 'http://localhost:3000',
     corsOrigins,
-
-    port: process.env.PORT
-      ? Number(process.env.PORT)
-      : 3000,
-
-    apiPrefix: process.env.API_PREFIX ?? 'api',
-
-    fallbackLanguage:
-      process.env.APP_FALLBACK_LANGUAGE ?? 'en',
-
-    headerLanguage:
-      process.env.APP_HEADER_LANGUAGE ?? 'accept-language',
+    port: env.APP_PORT ?? env.PORT ?? 3000,
+    apiPrefix: env.API_PREFIX ?? 'api',
+    fallbackLanguage: env.APP_FALLBACK_LANGUAGE ?? 'en',
+    headerLanguage: env.APP_HEADER_LANGUAGE ?? 'accept-language',
   };
 });
