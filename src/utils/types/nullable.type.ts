@@ -1,0 +1,1 @@
+export type NullableTye<T> = T | null
