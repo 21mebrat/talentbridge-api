@@ -4,6 +4,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './database/database.module.js';
+import { UsersModule } from './users/users.module.js';
 import appConfig from './config/app.config.js';
 import databaseConfig from './database/config/database.config.js';
 import authConfig from './auth/config/auth.config.js';
@@ -32,7 +33,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         mailConfig,
       ]
     }),
-    DatabaseModule
+    DatabaseModule,
+    UsersModule
   ],
   controllers: [AppController],
   providers: [AppService],
