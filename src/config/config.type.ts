@@ -1,7 +1,13 @@
+import { AuthGoogleConfig } from "../auth-google/config/auth-google-config.type.js"
+import { AuthConfig } from "../auth/config/auth-config.type.js"
 import { DatabaseConfig } from "../database/config/database-config.type.js"
+import { MailConfig } from "../mail/config/mail-config.type.js"
 import { AppConfig } from "./app-config.type.js"
 
 export type AllConfigType= {
     app:AppConfig,
-    db:DatabaseConfig
+    database:DatabaseConfig,
+    auth:AuthConfig,
+    googleAuth:AuthGoogleConfig,
+    mail:MailConfig
 }
