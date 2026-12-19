@@ -1,54 +1,38 @@
-import {
-  PaginatedResult,
-  PaginationOptions,
-} from '../../../utils/types/pagination-options.js';
-import { User } from '../../domain/user.js';
+import type { NullableType } from '../../../utils/types/nullable.type.js';
+import type { PaginationResponseDto } from '../../../utils/dto/infinity-pagination-response.dto.js';
 
-export type UserFilter = Partial<
-  Pick<User, 'email' | 'statusId' | 'preferredLanguage'>
-> & {
-  roleId?: User['roleIds'][number];
-  isEmailVerified?: boolean;
-  search?: string;
-};
-
-export type UserSortField =
-  | 'createdAt'
-  | 'updatedAt'
-  | 'email'
-  | 'firstName'
-  | 'lastName';
-
-export type UserPaginationOptions = PaginationOptions<
-  UserFilter,
-  UserSortField
->;
-
-export type PaginatedUsers = PaginatedResult<User, 'users'>;
+import type { User } from '../../domain/user.js';
+import type { UserQueryDto } from '../../dto/query-user.dto.js';
 
 export abstract class UserRepository {
-  /** Throws UserEmailTakenError when the unique email index is violated. */
-  abstract create(user: User): Promise<User>;
+  abstract create(
+    user: Omit<
+      User,
+      'id' | 'createdAt' | 'updatedAt' | 'deletedAt'
+    >,
+  ): Promise<User>;
 
-  /** Returns null when no active user matches the id. */
   abstract update(
     id: User['id'],
-    payload: Partial<Omit<User, 'id' | 'createdAt' | 'updatedAt'>>,
-  ): Promise<User | null>;
+    user: Partial<
+      Omit<
+        User,
+        'id' | 'createdAt' | 'updatedAt' | 'deletedAt'
+      >
+    >,
+  ): Promise<NullableType<User>>;
 
-  /** Soft delete. Returns false when no active user matches the id. */
-  abstract remove(id: User['id']): Promise<boolean>;
+  abstract delete(id: User['id']): Promise<boolean>;
 
-  abstract findById(id: User['id']): Promise<User | null>;
+  abstract findById(
+    id: User['id'],
+  ): Promise<NullableType<User>>;
 
-  abstract findByEmail(email: User['email']): Promise<User | null>;
-
-  abstract findOne(
-    email?: User['email'],
-    id?: User['id'],
-  ): Promise<User | null>;
+  abstract findByEmail(
+    email: User['email'],
+  ): Promise<NullableType<User>>;
 
   abstract findAll(
-    paginationOptions: UserPaginationOptions,
-  ): Promise<PaginatedUsers>;
+    options: UserQueryDto,
+  ): Promise<PaginationResponseDto<User>>;
 }

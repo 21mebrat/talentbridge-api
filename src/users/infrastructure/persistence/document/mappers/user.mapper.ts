@@ -1,102 +1,123 @@
+import { Types } from 'mongoose';
+
 import { User } from '../../../../domain/user.js';
-import {
-    UserSchemaClass,
-    UserSchemaDocument,
+import { Role } from '../../../../../roles/domain/role.js';
+
+import type {
+  UserSchemaClass,
+  UserSchemaDocument,
 } from '../entities/user.schema.js';
 
 export class UserMapper {
-     // Converts a Mongoose document into a domain User.
-    static toDomain(raw: UserSchemaDocument): User {
-        const user = new User();
+  /**
+   * Convert a Mongoose document into a User domain object.
+   */
+  static toDomain(
+    raw: UserSchemaDocument,
+  ): User {
+    const user = new User();
 
-        // Identity
-        user.id = raw._id.toString();
-        user.firstName = raw.firstName;
-        user.lastName = raw.lastName;
-        user.email = raw.email;
+    user.id = raw._id.toString();
 
-        // Contact information
-        if (raw.phone !== undefined) {
-            user.phone = raw.phone;
-        }
+    user.firstName = raw.firstName;
+    user.lastName = raw.lastName;
+    user.email = raw.email;
 
-        if (raw.avatarFileId !== undefined) {
-            user.avatarFileId = raw.avatarFileId;
-        }
+    user.provider = raw.provider;
+    user.socialId = raw.socialId ?? null;
 
-        // Authentication
-        if (raw.passwordHash !== undefined) {
-            user.passwordHash = raw.passwordHash;
-        }
+    user.phone = raw.phone ?? null;
+    user.gender = raw.gender ?? null;
+    user.avatarFileId = raw.avatarFileId ?? null;
 
-        if (raw.emailVerifiedAt !== undefined) {
-            user.emailVerifiedAt = raw.emailVerifiedAt;
-        }
+    user.passwordHash = raw.passwordHash;
 
-        if (raw.lastLoginAt !== undefined) {
-            user.lastLoginAt = raw.lastLoginAt;
-        }
+    user.emailVerifiedAt = raw.emailVerifiedAt ?? null;
+    user.lastLoginAt = raw.lastLoginAt ?? null;
 
-        // Authorization
-        user.roleIds = raw.roleIds;
-        user.statusId = raw.statusId;
+    // user.roles = Array.isArray(raw.roles)
+    //   ? raw.roles.map((role) => {
+    //       if (role instanceof Types.ObjectId) {
+    //         return {
+    //           id: role.toString(),
+    //         } as Role;
+    //       }
 
-        // Account lifecycle
-        user.failedLoginAttempts = raw.failedLoginAttempts;
+    //       const populatedRole = role as unknown as {
+    //         _id: Types.ObjectId;
+    //         name: string;
+    //         code: string;
+    //         description?: string | null;
+    //         permissions: string[];
+    //         isSystem: boolean;
+    //         isActive: boolean;
+    //         createdAt: Date;
+    //         updatedAt: Date;
+    //         deletedAt?: Date | null;
+    //       };
 
-        if (raw.lockedUntil !== undefined) {
-            user.lockedUntil = raw.lockedUntil;
-        }
+    //       return {
+    //         id: populatedRole._id.toString(),
+    //         name: populatedRole.name,
+    //         code: populatedRole.code,
+    //         description: populatedRole.description ?? null,
+    //         permissions: populatedRole.permissions,
+    //         isSystem: populatedRole.isSystem,
+    //         isActive: populatedRole.isActive,
+    //         createdAt: populatedRole.createdAt,
+    //         updatedAt: populatedRole.updatedAt,
+    //         deletedAt: populatedRole.deletedAt ?? null,
+    //       } as Role;
+    //     })
+    //   : [];
 
-        // Preferences
-        user.preferredLanguage = raw.preferredLanguage;
+    user.status = raw.status;
 
-        // Audit timestamps
-        user.createdAt = raw.createdAt;
-        user.updatedAt = raw.updatedAt;
+    user.failedLoginAttempts = raw.failedLoginAttempts;
+    user.lockedUntil = raw.lockedUntil ?? null;
 
-        // Soft deletion
-        if (raw.deletedAt !== undefined) {
-            user.deletedAt = raw.deletedAt;
-        }
+    user.preferredLanguage = raw.preferredLanguage;
 
-        return user;
-    }
+    user.createdAt = raw.createdAt;
+    user.updatedAt = raw.updatedAt;
+    user.deletedAt = raw.deletedAt ?? null;
 
-     //Converts a domain User into data suitable for MongoDB persistence.
+    return user;
+  }
 
-    static toPersistence(user: User): Partial<UserSchemaClass> {
-        return {
-            // Identity
-            firstName: user.firstName,
-            lastName: user.lastName,
-            email: user.email,
+  /**
+   * Convert a User domain object into MongoDB persistence data.
+   */
+  static toPersistence(
+    user: User,
+  ): Partial<UserSchemaClass> {
+    return {
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
 
-            // Contact information
-            phone: user.phone ?? null,
-            avatarFileId: user.avatarFileId ?? null,
+      provider: user.provider,
+      socialId: user.socialId ?? null,
 
-            // Authentication
-            ...(user.passwordHash !== undefined && {
-                passwordHash: user.passwordHash,
-            }),
+      phone: user.phone ?? null,
+      gender: user.gender ?? null,
+      avatarFileId: user.avatarFileId ?? null,
 
-            emailVerifiedAt: user.emailVerifiedAt ?? null,
-            lastLoginAt: user.lastLoginAt ?? null,
+      passwordHash: user.passwordHash,
 
-            // Authorization
-            roleIds: user.roleIds,
-            statusId: user.statusId,
+      emailVerifiedAt: user.emailVerifiedAt ?? null,
+      lastLoginAt: user.lastLoginAt ?? null,
 
-            // Account lifecycle
-            failedLoginAttempts: user.failedLoginAttempts,
-            lockedUntil: user.lockedUntil ?? null,
+    //   roles: user.roles.map((role) => new Types.ObjectId(role.id)),
 
-            // Preferences
-            preferredLanguage: user.preferredLanguage,
+      status: user.status,
 
-            // Soft deletion
-            deletedAt: user.deletedAt ?? null,
-        };
-    }
+      failedLoginAttempts: user.failedLoginAttempts,
+      lockedUntil: user.lockedUntil ?? null,
+
+      preferredLanguage: user.preferredLanguage,
+
+      deletedAt: user.deletedAt ?? null,
+    };
+  }
 }

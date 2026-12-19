@@ -1,109 +1,102 @@
+
 import {
-  HttpStatus,
+  ConflictException,
   Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 
+import type { NullableType } from '../utils/types/nullable.type.js';
+import type { PaginationResponseDto } from '../utils/dto/infinity-pagination-response.dto.js';
+
 import { User } from './domain/user.js';
-import { UserEmailTakenError } from './domain/user-email-taken.error.js';
-import {
-  PaginatedUsers,
-  UserPaginationOptions,
-  UserRepository,
-} from './infrastructure/persistence/user.repository.js';
+import { UserRepository } from './infrastructure/persistence/user.repository.js';
+import { UserQueryDto } from './dto/query-user.dto.js';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly userRepository: UserRepository) {}
+  constructor(
+    private readonly userRepository: UserRepository,
+  ) {}
 
-  async create(user: User): Promise<User> {
-    // Friendly path: report the conflict before touching the unique index.
-    const existingUser = await this.userRepository.findByEmail(user.email);
+  /**
+   * Create a new user.
+   */
+  async create(
+    user: Omit<
+      User,
+      'id' | 'createdAt' | 'updatedAt' | 'deletedAt'
+    >,
+  ): Promise<User> {
+    const existingUser = await this.userRepository.findByEmail(
+      user.email,
+    );
 
     if (existingUser) {
-      throw this.emailAlreadyExists();
+      throw new ConflictException(
+        'A user with this email already exists.',
+      );
     }
 
-    try {
-      return await this.userRepository.create(user);
-    } catch (error) {
-      // Race path: two requests passed the check above at the same time.
-      if (error instanceof UserEmailTakenError) {
-        throw this.emailAlreadyExists();
-      }
-      throw error;
-    }
+    return this.userRepository.create(user);
   }
 
+  /**
+   * Update an existing user.
+   */
   async update(
     id: User['id'],
-    payload: Partial<Omit<User, 'id' | 'createdAt' | 'updatedAt'>>,
-  ): Promise<User> {
-    // Check email uniqueness only when the email is being changed.
-    if (payload.email !== undefined) {
+    payload: Partial<
+      Omit<
+        User,
+        'id' | 'createdAt' | 'updatedAt' | 'deletedAt'
+      >
+    >,
+  ): Promise<NullableType<User>> {
+    if (payload.email) {
       const existingUser = await this.userRepository.findByEmail(
         payload.email,
       );
 
       if (existingUser && existingUser.id !== id) {
-        throw this.emailAlreadyExists();
+        throw new ConflictException(
+          'A user with this email already exists.',
+        );
       }
     }
 
-    let updatedUser: User | null;
-
-    try {
-      updatedUser = await this.userRepository.update(id, payload);
-    } catch (error) {
-      if (error instanceof UserEmailTakenError) {
-        throw this.emailAlreadyExists();
-      }
-      throw error;
-    }
-
-    if (!updatedUser) {
-      throw this.userNotFound();
-    }
-
-    return updatedUser;
+    return this.userRepository.update(id, payload);
   }
 
-  async remove(id: User['id']): Promise<void> {
-    const removed = await this.userRepository.remove(id);
-
-    if (!removed) {
-      throw this.userNotFound();
-    }
+  /**
+   * Delete a user.
+   */
+  async delete(id: User['id']): Promise<boolean> {
+    return this.userRepository.delete(id);
   }
 
-  findById(id: User['id']): Promise<User | null> {
+  /**
+   * Find a user by ID.
+   */
+  async findById(
+    id: User['id'],
+  ): Promise<NullableType<User>> {
     return this.userRepository.findById(id);
   }
 
-  findByEmail(email: User['email']): Promise<User | null> {
+  /**
+   * Find a user by email.
+   */
+  async findByEmail(
+    email: User['email'],
+  ): Promise<NullableType<User>> {
     return this.userRepository.findByEmail(email);
   }
 
-  findOne(email?: User['email'], id?: User['id']): Promise<User | null> {
-    return this.userRepository.findOne(email, id);
-  }
-
-  findAll(options: UserPaginationOptions): Promise<PaginatedUsers> {
+  /**
+   * Find users with pagination and filtering.
+   */
+  async findAll(
+    options: UserQueryDto,
+  ): Promise<PaginationResponseDto<User>> {
     return this.userRepository.findAll(options);
-  }
-
-  private emailAlreadyExists(): UnprocessableEntityException {
-    return new UnprocessableEntityException({
-      status: HttpStatus.UNPROCESSABLE_ENTITY,
-      errors: { email: 'emailAlreadyExists' },
-    });
-  }
-
-  private userNotFound(): NotFoundException {
-    return new NotFoundException({
-      status: HttpStatus.NOT_FOUND,
-      errors: { id: 'userNotFound' },
-    });
   }
 }

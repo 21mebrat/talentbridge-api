@@ -8,6 +8,7 @@ import mailConfig from './mail/config/mail.config.js';
 import googleAuthConfig from './auth-google/config/auth-google.config.js';
 import { MongooseConfigService } from './database/mongoose-config.service.js';
 import { UsersModule } from './users/users.module.js';
+import authFacebookConfig from './auth-facebook/config/auth-facebook.config.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { UsersModule } from './users/users.module.js';
         authConfig,
         googleAuthConfig,
         mailConfig,
+        authFacebookConfig,
       ],
     }),
     MongooseModule.forRootAsync({

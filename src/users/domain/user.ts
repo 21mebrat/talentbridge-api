@@ -1,6 +1,9 @@
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Exclude, Expose } from 'class-transformer';
+import { AuthProvidersEnum } from '../../auth/auth-providers.enum.js';
+import { Role } from '../../roles/domain/role.js';
+import { StatusEnum } from '../../statuses/status.enum.js';
 
 export class User {
   // Identity
@@ -41,6 +44,29 @@ export class User {
   @Expose({ groups: ['me', 'admin'] })
   phone?: string | null;
 
+  @ApiProperty({
+    enum: AuthProvidersEnum,
+    example: AuthProvidersEnum.GOOGLE,
+  })
+  @Expose({ groups: ['me', 'admin'] })
+  provider!: AuthProvidersEnum;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '1234567890',
+    nullable: true,
+  })
+  @Expose({ groups: ['me', 'admin'] })
+  socialId?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: 'male',
+    nullable: true,
+  })
+  @Expose({ groups: ['me', 'admin'] })
+  gender?: string | null;
+
   @ApiPropertyOptional({
     type: String,
     example: '65f1a2b3c4d5e6f789012346',
@@ -54,6 +80,7 @@ export class User {
   @ApiPropertyOptional({
     type: String,
     description: 'Hashed password. Never returned in API responses.',
+    writeOnly: true,
   })
   @Exclude({ toPlainOnly: true })
   passwordHash?: string;
@@ -75,20 +102,25 @@ export class User {
   // Authorization
 
   @ApiProperty({
-    type: [String],
-    example: ['candidate'],
+    type: () => [Role],
+    example: [
+      {
+        id: '65f1a2b3c4d5e6f789012345',
+        name: 'Candidate',
+        code: 'candidate',
+      },
+    ],
   })
   @Expose({ groups: ['me', 'admin'] })
-  roleIds!: string[];
-
+  roles!: Role[];
   // Account lifecycle
 
   @ApiProperty({
-    type: String,
-    example: 'active',
+    enum: StatusEnum,
+    example: StatusEnum.ACTIVE,
   })
   @Expose({ groups: ['me', 'admin'] })
-  statusId!: string;
+  status!: StatusEnum;
 
   @ApiProperty({
     type: Number,

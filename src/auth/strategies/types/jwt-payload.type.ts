@@ -3,7 +3,7 @@ import type { Session } from '../../../session/domain/session.js';
 
 export type JwtPayloadType = {
   id: User['id'];
-  roleIds: User['roleIds'];
+  roleIds: User['roles'];
   sessionId: Session['id'];
 
   // Standard registered JWT claims
