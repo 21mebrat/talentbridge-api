@@ -1,82 +1,109 @@
-
 import {
-  ConflictException,
+  HttpStatus,
   Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 
 import { User } from './domain/user.js';
+import { UserEmailTakenError } from './domain/user-email-taken.error.js';
 import {
   PaginatedUsers,
   UserPaginationOptions,
   UserRepository,
-} from './domain/user.repository.js';
+} from './infrastructure/persistence/user.repository.js';
 
 @Injectable()
 export class UsersService {
-  constructor(
-    private readonly userRepository: UserRepository,
-  ) {}
+  constructor(private readonly userRepository: UserRepository) {}
 
   async create(user: User): Promise<User> {
-    // Business rule: an email must not already belong to another user.
-    const existingUser = await this.userRepository.findByEmail(
-      user.email,
-    );
+    // Friendly path: report the conflict before touching the unique index.
+    const existingUser = await this.userRepository.findByEmail(user.email);
 
     if (existingUser) {
-      throw new ConflictException(
-        'A user with this email already exists',
-      );
+      throw this.emailAlreadyExists();
     }
 
-    return this.userRepository.create(user);
+    try {
+      return await this.userRepository.create(user);
+    } catch (error) {
+      // Race path: two requests passed the check above at the same time.
+      if (error instanceof UserEmailTakenError) {
+        throw this.emailAlreadyExists();
+      }
+      throw error;
+    }
   }
 
-  async update(user: Partial<User>): Promise<User> {
-    if (!user.id) {
-      throw new ConflictException(
-        'User id is required to update a user',
-      );
-    }
-
+  async update(
+    id: User['id'],
+    payload: Partial<Omit<User, 'id' | 'createdAt' | 'updatedAt'>>,
+  ): Promise<User> {
     // Check email uniqueness only when the email is being changed.
-    if (user.email !== undefined) {
+    if (payload.email !== undefined) {
       const existingUser = await this.userRepository.findByEmail(
-        user.email,
+        payload.email,
       );
 
-      if (existingUser && existingUser.id !== user.id) {
-        throw new ConflictException(
-          'A user with this email already exists',
-        );
+      if (existingUser && existingUser.id !== id) {
+        throw this.emailAlreadyExists();
       }
     }
 
-    return this.userRepository.update(user);
+    let updatedUser: User | null;
+
+    try {
+      updatedUser = await this.userRepository.update(id, payload);
+    } catch (error) {
+      if (error instanceof UserEmailTakenError) {
+        throw this.emailAlreadyExists();
+      }
+      throw error;
+    }
+
+    if (!updatedUser) {
+      throw this.userNotFound();
+    }
+
+    return updatedUser;
   }
 
-  async delete(id: User['id']): Promise<object> {
-    return this.userRepository.delete(id);
+  async remove(id: User['id']): Promise<void> {
+    const removed = await this.userRepository.remove(id);
+
+    if (!removed) {
+      throw this.userNotFound();
+    }
   }
 
-  async findById(id: User['id']): Promise<User | null> {
+  findById(id: User['id']): Promise<User | null> {
     return this.userRepository.findById(id);
   }
 
-  async findByEmail(email: User['email']): Promise<User | null> {
+  findByEmail(email: User['email']): Promise<User | null> {
     return this.userRepository.findByEmail(email);
   }
 
-  async findOne(
-    email?: User['email'],
-    id?: User['id'],
-  ): Promise<User | null> {
+  findOne(email?: User['email'], id?: User['id']): Promise<User | null> {
     return this.userRepository.findOne(email, id);
   }
 
-  async findAll(
-    options: UserPaginationOptions,
-  ): Promise<PaginatedUsers> {
+  findAll(options: UserPaginationOptions): Promise<PaginatedUsers> {
     return this.userRepository.findAll(options);
+  }
+
+  private emailAlreadyExists(): UnprocessableEntityException {
+    return new UnprocessableEntityException({
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      errors: { email: 'emailAlreadyExists' },
+    });
+  }
+
+  private userNotFound(): NotFoundException {
+    return new NotFoundException({
+      status: HttpStatus.NOT_FOUND,
+      errors: { id: 'userNotFound' },
+    });
   }
 }

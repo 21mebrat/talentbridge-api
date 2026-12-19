@@ -56,3 +56,9 @@ export function buildPaginatedResult<TItem, TCollection extends string>(
 function capitalize(value: string): string {
   return value.length > 0 ? `${value[0]!.toUpperCase()}${value.slice(1)}` : value;
 }
+
+
+export interface IPaginationOptions {
+  page: number;
+  limit: number;
+}

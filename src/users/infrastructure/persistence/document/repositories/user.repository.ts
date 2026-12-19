@@ -1,24 +1,22 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model } from 'mongoose';
 
 import { buildPaginatedResult } from '../../../../../utils/types/pagination-options.js';
 import { User } from '../../../../domain/user.js';
+import { UserEmailTakenError } from '../../../../domain/user-email-taken.error.js';
 import {
   PaginatedUsers,
   UserPaginationOptions,
-} from '../../../../domain/user.repository.js';
-import { UserRepository } from '../../../../domain/user.repository.js';
+  UserRepository,
+} from '../../user.repository.js';
 import { UserSchemaClass } from '../entities/user.schema.js';
 import { UserMapper } from '../mappers/user.mapper.js';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 100;
+const MONGO_DUPLICATE_KEY_CODE = 11000;
 
 @Injectable()
 export class UserDocumentRepository extends UserRepository {
@@ -30,94 +28,68 @@ export class UserDocumentRepository extends UserRepository {
   }
 
   async create(user: User): Promise<User> {
-    const persistenceData = UserMapper.toPersistence(user);
+    try {
+      const document = new this.userModel(UserMapper.toPersistence(user));
+      const savedDocument = await document.save();
 
-    const document = new this.userModel(persistenceData);
-
-    const savedDocument = await document.save();
-
-    return UserMapper.toDomain(savedDocument);
+      return UserMapper.toDomain(savedDocument);
+    } catch (error) {
+      if (this.isDuplicateKeyError(error)) {
+        throw new UserEmailTakenError();
+      }
+      throw error;
+    }
   }
 
-  async update(user: Partial<User>): Promise<User> {
-    if (!user.id) {
-      throw new BadRequestException('User id is required to update a user');
+  async update(
+    id: User['id'],
+    payload: Partial<Omit<User, 'id' | 'createdAt' | 'updatedAt'>>,
+  ): Promise<User | null> {
+    if (!isValidObjectId(id)) {
+      return null;
     }
 
-    if (!isValidObjectId(user.id)) {
-      throw new NotFoundException('User not found');
-    }
-
-    const updateData: Partial<UserSchemaClass> = {};
-
-    if (user.firstName !== undefined) updateData.firstName = user.firstName;
-    if (user.lastName !== undefined) updateData.lastName = user.lastName;
-    if (user.email !== undefined) updateData.email = user.email;
-    if (user.phone !== undefined) updateData.phone = user.phone;
-    if (user.avatarFileId !== undefined) {
-      updateData.avatarFileId = user.avatarFileId;
-    }
-    if (user.passwordHash !== undefined) {
-      updateData.passwordHash = user.passwordHash;
-    }
-    if (user.emailVerifiedAt !== undefined) {
-      updateData.emailVerifiedAt = user.emailVerifiedAt;
-    }
-    if (user.lastLoginAt !== undefined) {
-      updateData.lastLoginAt = user.lastLoginAt;
-    }
-    if (user.roleIds !== undefined) updateData.roleIds = user.roleIds;
-    if (user.statusId !== undefined) updateData.statusId = user.statusId;
-    if (user.failedLoginAttempts !== undefined) {
-      updateData.failedLoginAttempts = user.failedLoginAttempts;
-    }
-    if (user.lockedUntil !== undefined) {
-      updateData.lockedUntil = user.lockedUntil;
-    }
-    if (user.preferredLanguage !== undefined) {
-      updateData.preferredLanguage = user.preferredLanguage;
-    }
-    if (user.deletedAt !== undefined) updateData.deletedAt = user.deletedAt;
+    // Fields that were not provided keep their stored values.
+    const updateData = Object.fromEntries(
+      Object.entries(payload).filter(([, value]) => value !== undefined),
+    );
 
     if (Object.keys(updateData).length === 0) {
-      throw new BadRequestException('No fields provided to update');
+      return this.findById(id);
     }
 
-    const document = await this.userModel
-      .findOneAndUpdate(
-        { _id: user.id, deletedAt: null },
-        { $set: updateData },
-        { new: true, runValidators: true },
-      )
-      .exec();
+    try {
+      const document = await this.userModel
+        .findOneAndUpdate(
+          { _id: id, deletedAt: null },
+          { $set: updateData },
+          { new: true, runValidators: true },
+        )
+        .exec();
 
-    if (!document) {
-      throw new NotFoundException('User not found');
+      return document ? UserMapper.toDomain(document) : null;
+    } catch (error) {
+      if (this.isDuplicateKeyError(error)) {
+        throw new UserEmailTakenError();
+      }
+      throw error;
     }
-
-    return UserMapper.toDomain(document);
   }
 
-  async delete(id: User['id']): Promise<object> {
+  async remove(id: User['id']): Promise<boolean> {
     if (!isValidObjectId(id)) {
-      throw new NotFoundException('User not found');
+      return false;
     }
-
-    const deletedAt = new Date();
 
     const document = await this.userModel
       .findOneAndUpdate(
         { _id: id, deletedAt: null },
-        { $set: { deletedAt } },
+        { $set: { deletedAt: new Date() } },
         { new: true },
       )
       .exec();
 
-    if (!document) {
-      throw new NotFoundException('User not found');
-    }
-
-    return { id: document._id.toString(), deletedAt };
+    return document !== null;
   }
 
   async findById(id: User['id']): Promise<User | null> {
@@ -190,6 +162,15 @@ export class UserDocumentRepository extends UserRepository {
     const users = documents.map((document) => UserMapper.toDomain(document));
 
     return buildPaginatedResult('users', users, totalUsers, { page, limit });
+  }
+
+  private isDuplicateKeyError(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code: unknown }).code === MONGO_DUPLICATE_KEY_CODE
+    );
   }
 
   private normalizePage(value: number): number {
