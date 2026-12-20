@@ -47,12 +47,7 @@ export class UsersController {
   async create(
     @Body() userCreateDto: UserCreateDto,
   ): Promise<UserDto> {
-    // Registration must hash the password and construct
-    // domain user data before calling UsersService.create().
-    // Delegate this endpoint to AuthService instead.
-    throw new Error(
-      'User creation must be handled by the authentication registration workflow.',
-    );
+    return this.usersService.register(userCreateDto);
   }
 
   @Get()

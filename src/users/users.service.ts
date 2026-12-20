@@ -3,12 +3,16 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
+import { hash } from 'bcryptjs';
 
 import type { NullableType } from '../utils/types/nullable.type.js';
 import type { PaginationResponseDto } from '../utils/dto/infinity-pagination-response.dto.js';
 
+import { AuthProvidersEnum } from '../auth/auth-providers.enum.js';
+import { StatusEnum } from '../statuses/status.enum.js';
 import { User } from './domain/user.js';
 import { UserRepository } from './infrastructure/persistence/user.repository.js';
+import { UserCreateDto } from './dto/create-user.dto.js';
 import { UserQueryDto } from './dto/query-user.dto.js';
 
 @Injectable()
@@ -16,6 +20,32 @@ export class UsersService {
   constructor(
     private readonly userRepository: UserRepository,
   ) {}
+
+  /**
+   * Register a local account, hashing its password before persistence.
+   */
+  async register(userCreateDto: UserCreateDto): Promise<User> {
+    const passwordHash = await hash(userCreateDto.password, 12);
+
+    return this.create({
+      firstName: userCreateDto.firstName.trim(),
+      lastName: userCreateDto.lastName.trim(),
+      email: userCreateDto.email.trim().toLowerCase(),
+      phone: userCreateDto.phone ?? null,
+      provider: AuthProvidersEnum.EMAIL,
+      socialId: null,
+      gender: userCreateDto.gender ?? null,
+      avatarFileId: null,
+      passwordHash,
+      emailVerifiedAt: null,
+      lastLoginAt: null,
+      roles: [],
+      status: StatusEnum.PENDING,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      preferredLanguage: userCreateDto.preferredLanguage ?? 'en',
+    });
+  }
 
   /**
    * Create a new user.

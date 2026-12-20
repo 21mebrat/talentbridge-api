@@ -1,7 +1,4 @@
-import { Types } from 'mongoose';
-
 import { User } from '../../../../domain/user.js';
-import { Role } from '../../../../../roles/domain/role.js';
 
 import type {
   UserSchemaClass,
@@ -34,42 +31,7 @@ export class UserMapper {
 
     user.emailVerifiedAt = raw.emailVerifiedAt ?? null;
     user.lastLoginAt = raw.lastLoginAt ?? null;
-
-    // user.roles = Array.isArray(raw.roles)
-    //   ? raw.roles.map((role) => {
-    //       if (role instanceof Types.ObjectId) {
-    //         return {
-    //           id: role.toString(),
-    //         } as Role;
-    //       }
-
-    //       const populatedRole = role as unknown as {
-    //         _id: Types.ObjectId;
-    //         name: string;
-    //         code: string;
-    //         description?: string | null;
-    //         permissions: string[];
-    //         isSystem: boolean;
-    //         isActive: boolean;
-    //         createdAt: Date;
-    //         updatedAt: Date;
-    //         deletedAt?: Date | null;
-    //       };
-
-    //       return {
-    //         id: populatedRole._id.toString(),
-    //         name: populatedRole.name,
-    //         code: populatedRole.code,
-    //         description: populatedRole.description ?? null,
-    //         permissions: populatedRole.permissions,
-    //         isSystem: populatedRole.isSystem,
-    //         isActive: populatedRole.isActive,
-    //         createdAt: populatedRole.createdAt,
-    //         updatedAt: populatedRole.updatedAt,
-    //         deletedAt: populatedRole.deletedAt ?? null,
-    //       } as Role;
-    //     })
-    //   : [];
+    user.roles = [];
 
     user.status = raw.status;
 
@@ -107,8 +69,6 @@ export class UserMapper {
 
       emailVerifiedAt: user.emailVerifiedAt ?? null,
       lastLoginAt: user.lastLoginAt ?? null,
-
-    //   roles: user.roles.map((role) => new Types.ObjectId(role.id)),
 
       status: user.status,
 

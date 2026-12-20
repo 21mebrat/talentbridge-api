@@ -60,6 +60,9 @@ export class UserCreateDto {
   @IsString()
   @MaxLength(30)
   phone?: string | null;
+  provider?: string;
+
+  socialId?: string | null;
 
   @ApiPropertyOptional({
     type: String,
