@@ -27,9 +27,11 @@ import authFacebookConfig from './auth-facebook/config/auth-facebook.config.js';
       useClass: MongooseConfigService,
     }),
     UsersModule,
+    FilesModule,
   ],
+  providers: [],
 })
-export class AppModule {}
+export class AppModule { }
 
 
 
@@ -40,6 +42,7 @@ export class AppModule {}
 // import { ConfigModule } from '@nestjs/config';
 // import { DatabaseModule } from './database/database.module.js';
 // import { UsersModule } from './users/users.module.js';
+import { FilesModule } from './files/files.module.js';
 // import appConfig from './config/app.config.js';
 // import databaseConfig from './database/config/database.config.js';
 // import authConfig from './auth/config/auth.config.js';
